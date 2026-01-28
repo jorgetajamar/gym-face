@@ -164,8 +164,9 @@
         try {
             const response = await fetch(LOGIC_APP_URL, {
                 method: 'POST',
+                mode: 'no-cors', // <-- Esto evita que el navegador se ponga estricto con el CORS
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'text/plain' // Cambiamos a text/plain para que Azure no lo bloquee
                 },
                 body: JSON.stringify(payload)
             });
@@ -192,3 +193,4 @@
 </body>
 
 </html>
+
