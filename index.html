@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Acceso - Gimnasio</title>
+    <style>
+        /* Estilos básicos para que se vea bien en móvil */
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f4f4; text-align: center; padding: 20px; }
+        .container { background: white; max-width: 500px; margin: 0 auto; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { color: #333; }
+        
+        /* Contenedor del video */
+        .video-wrap { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #000; }
+        video { width: 100%; height: auto; display: block; }
+        canvas { display: none; } /* El canvas se usa internamente para capturar la foto */
+
+        /* Controles y Formularios */
+        .controls { margin-top: 20px; text-align: left; }
+        label { font-weight: bold; display: block; margin-top: 10px; }
+        select, input[type="text"] { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        
+        /* Botones de Modo (Radio Buttons estilizados) */
+        .mode-selector { display: flex; justify-content: space-around; margin-bottom: 15px; background: #e0e0e0; padding: 5px; border-radius: 5px; }
+        .mode-selector label { margin: 0; padding: 10px; cursor: pointer; flex: 1; text-align: center; border-radius: 5px; }
+        input[type="radio"] { display: none; }
+        input[type="radio"]:checked + span { background: #0078d4; color: white; display: block; padding: 5px; border-radius: 4px;}
+        
+        /* Botón de Acción */
+        button#btnAction { background-color: #0078d4; color: white; border: none; padding: 15px; width: 100%; border-radius: 5px; font-size: 16px; margin-top: 20px; cursor: pointer; }
+        button#btnAction:hover { background-color: #005a9e; }
+        button:disabled { background-color: #ccc; }
+
+        /* Mensajes de Estado */
+        #status { margin-top: 20px; padding: 15px; border-radius: 5px; display: none; font-weight: bold; }
+        .success { background-color: #dff6dd; color: #107c10; border: 1px solid #107c10; }
+        .error { background-color: #fde7e9; color: #a80000; border: 1px solid #a80000; }
+        .loading { color: #666; font-style: italic; }
+
+        /* Utilidades para ocultar secciones */
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Gimnasio Demo</h2>
+
+    <div class="video-wrap">
+        <video id="video" playsinline autoplay></video>
+    </div>
+    
+    <canvas id="canvas"></canvas>
+
+    <div class="controls">
+        <div class="mode-selector">
+            <label>
+                <input type="radio" name="mode" value="entrada" checked onchange="toggleMode()">
+                <span>Entrada / Check-in</span>
+            </label>
+            <label>
+                <input type="radio" name="mode" value="registro" onchange="toggleMode()">
+                <span>Registrar Nuevo</span>
+            </label>
+        </div>
+
+        <div id="div-entrada">
+            <label>Selecciona la Sala:</label>
+            <select id="salaSelect">
+                <option value="Musculacion">Sala de Musculación (Max 20)</option>
+                <option value="Fitness">Sala de Fitness (Max 15)</option>
+                <option value="Piscina">Piscina (Max 24)</option>
+                <option value="Cycling">Sala de Cycling (Max 10)</option>
+                <option value="Cafeteria">Cafetería (Max 40)</option>
+            </select>
+        </div>
+
+        <div id="div-registro" class="hidden">
+            <label>Nombre del Nuevo Socio:</label>
+            <input type="text" id="nombreInput" placeholder="Ej: Juan Pérez">
+        </div>
+
+        <button id="btnAction" onclick="captureAndSend()">📸 Validar Acceso</button>
+    </div>
+
+    <div id="status"></div>
+</div>
+
+<script>
+    // ==========================================
+    // CONFIGURACIÓN
+    // ==========================================
+    // PEGA AQUÍ LA URL DE TU LOGIC APP (HTTP TRIGGER)
+    const LOGIC_APP_URL = "AQUI_PEGA_TU_URL_LARGA_DE_LOGIC_APPS"; 
+    // ==========================================
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const statusDiv = document.getElementById('status');
+    const btnAction = document.getElementById('btnAction');
+
+    // 1. Iniciar Cámara
+    async function startCamera() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+            video.srcObject = stream;
+        } catch (err) {
+            alert("Error al acceder a la cámara: " + err);
+        }
+    }
+    startCamera();
+
+    // 2. Cambiar interfaz según el modo (Entrada / Registro)
+    function toggleMode() {
+        const mode = document.querySelector('input[name="mode"]:checked').value;
+        if (mode === 'entrada') {
+            document.getElementById('div-entrada').classList.remove('hidden');
+            document.getElementById('div-registro').classList.add('hidden');
+            btnAction.innerText = "📸 Validar Acceso";
+            btnAction.style.backgroundColor = "#0078d4";
+        } else {
+            document.getElementById('div-entrada').classList.add('hidden');
+            document.getElementById('div-registro').classList.remove('hidden');
+            btnAction.innerText = "💾 Guardar Nuevo Socio";
+            btnAction.style.backgroundColor = "#107c10"; // Verde para registro
+        }
+        statusDiv.style.display = 'none';
+    }
+
+    // 3. Capturar y Enviar
+    async function captureAndSend() {
+        // Feedback visual de carga
+        statusDiv.style.display = 'block';
+        statusDiv.className = 'loading';
+        statusDiv.innerText = "Procesando imagen con Azure AI...";
+        btnAction.disabled = true;
+
+        // Dibujar foto en canvas
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        // Convertir a Base64 (formato imagen)
+        // Quitamos la cabecera "data:image/jpeg;base64," para enviar limpio si es necesario, 
+        // pero Logic Apps suele manejar mejor el string completo o separado.
+        // Aquí enviamos el string completo y lo limpiamos en Logic Apps o aquí.
+        // Para simplificar tu Logic App, enviaré la data limpia.
+        const dataUrl = canvas.toDataURL('image/jpeg');
+        const base64Content = dataUrl.split(',')[1]; 
+
+        // Recoger datos
+        const mode = document.querySelector('input[name="mode"]:checked').value;
+        const sala = document.getElementById('salaSelect').value;
+        const nombre = document.getElementById('nombreInput').value;
+
+        // Construir JSON
+        const payload = {
+            "imagen": base64Content,
+            "tipo_accion": mode,      // "entrada" o "registro"
+            "sala_destino": sala,     // Solo importa si es entrada
+            "nombre_socio": nombre    // Solo importa si es registro
+        };
+
+        try {
+            const response = await fetch(LOGIC_APP_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                const data = await response.json(); // Esperamos un JSON de respuesta de Logic Apps
+                
+                // Mostrar resultado
+                statusDiv.className = data.exito ? 'success' : 'error';
+                statusDiv.innerText = data.mensaje; // "Acceso Permitido. Aforo: 12/20"
+                
+            } else {
+                throw new Error("Error en la respuesta del servidor");
+            }
+        } catch (error) {
+            statusDiv.className = 'error';
+            statusDiv.innerText = "Error de conexión: " + error.message;
+        } finally {
+            btnAction.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
