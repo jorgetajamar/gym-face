@@ -164,26 +164,23 @@
         try {
             const response = await fetch(LOGIC_APP_URL, {
                 method: 'POST',
-                mode: 'no-cors', // <-- Esto evita que el navegador se ponga estricto con el CORS
+                mode: 'cors', // 1. Cambiamos a 'cors' porque ya tienes los Headers en Azure
                 headers: {
-                    'Content-Type': 'text/plain' // Cambiamos a text/plain para que Azure no lo bloquee
+                    'Content-Type': 'application/json' // 2. Usamos application/json para que el Parse JSON de Azure sea feliz
                 },
                 body: JSON.stringify(payload)
             });
 
-            if (response.ok) {
-                const data = await response.json(); // Esperamos un JSON de respuesta de Logic Apps
-                
-                // Mostrar resultado
-                statusDiv.className = data.exito ? 'success' : 'error';
-                statusDiv.innerText = data.mensaje; // "Acceso Permitido. Aforo: 12/20"
-                
-            } else {
-                throw new Error("Error en la respuesta del servidor");
-            }
+            // 3. Importante: Con 'cors', podemos leer el contenido de la respuesta
+            const data = await response.json(); 
+            
+            // Mostrar resultado en el div de estado
+            statusDiv.className = data.exito ? 'success' : 'error';
+            statusDiv.innerText = data.mensaje; 
+            
         } catch (error) {
             statusDiv.className = 'error';
-            statusDiv.innerText = "Error de conexión: " + error.message;
+            statusDiv.innerText = "Error: " + error.message;
         } finally {
             btnAction.disabled = false;
         }
@@ -193,4 +190,5 @@
 </body>
 
 </html>
+
 
