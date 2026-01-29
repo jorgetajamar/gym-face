@@ -164,25 +164,27 @@
         try {
             const response = await fetch(LOGIC_APP_URL, {
                 method: 'POST',
-                mode: 'cors', // 1. Cambiamos a 'cors' porque ya tienes los Headers en Azure
+                mode: 'cors', // 1. Cambiamos a 'cors' para poder LEER la respuesta
                 headers: {
-                    'Content-Type': 'application/json' // 2. Usamos application/json para que el Parse JSON de Azure sea feliz
+                    // 2. IMPORTANTE: Usamos 'text/plain' para evitar la petición 'OPTIONS'
+                    'Content-Type': 'text/plain' 
                 },
                 body: JSON.stringify(payload)
             });
 
-            // 3. Importante: Con 'cors', podemos leer el contenido de la respuesta
-            const data = await response.json(); 
-            
-            // Mostrar resultado en el div de estado
-            statusDiv.className = data.exito ? 'success' : 'error';
-            statusDiv.innerText = data.mensaje; 
-            
+            // 3. Ahora response.ok será TRUE porque Azure devuelve 200
+            if (response.ok) {
+                const data = await response.json();
+                statusDiv.className = data.exito ? 'success' : 'error';
+                statusDiv.innerText = data.mensaje;
+            } else {
+                // Si Azure devuelve un error (400, 500...), lo capturamos aquí
+                const errorText = await response.text();
+                throw new Error("Azure respondió con error: " + response.status);
+            }
         } catch (error) {
             statusDiv.className = 'error';
             statusDiv.innerText = "Error: " + error.message;
-        } finally {
-            btnAction.disabled = false;
         }
     }
 </script>
@@ -190,6 +192,7 @@
 </body>
 
 </html>
+
 
 
 
