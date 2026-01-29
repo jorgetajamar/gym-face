@@ -164,28 +164,23 @@
         try {
             const response = await fetch(LOGIC_APP_URL, {
                 method: 'POST',
-                mode: 'cors', // Mantenemos cors para poder leer la respuesta
+                mode: 'cors', // 1. Cambiamos a 'cors' porque ya tienes los Headers en Azure
                 headers: {
-                    // truco: usamos text/plain para evitar el preflight de OPTIONS
-                    'Content-Type': 'text/plain' 
+                    'Content-Type': 'application/json' // 2. Usamos application/json para que el Parse JSON de Azure sea feliz
                 },
                 body: JSON.stringify(payload)
             });
 
-            // Si llegamos aquí, verificamos si la respuesta es correcta
-            if (response.ok) {
-                const data = await response.json();
-                statusDiv.className = data.exito ? 'success' : 'error';
-                statusDiv.innerText = data.mensaje;
-            } else {
-                // Si entra aquí, es que Azure ha devuelto un error (400, 500, etc.)
-                const errorText = await response.text();
-                throw new Error("Código " + response.status + ": " + errorText);
-            }
+            // 3. Importante: Con 'cors', podemos leer el contenido de la respuesta
+            const data = await response.json(); 
+            
+            // Mostrar resultado en el div de estado
+            statusDiv.className = data.exito ? 'success' : 'error';
+            statusDiv.innerText = data.mensaje; 
             
         } catch (error) {
             statusDiv.className = 'error';
-            statusDiv.innerText = "Error de conexión: " + error.message;
+            statusDiv.innerText = "Error: " + error.message;
         } finally {
             btnAction.disabled = false;
         }
@@ -195,6 +190,7 @@
 </body>
 
 </html>
+
 
 
 
